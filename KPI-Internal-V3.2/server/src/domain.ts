@@ -99,7 +99,7 @@ export function scoreGeneral(criteria:any[],answers:any[]){
 
 export const personalDto=z.object({name:req(300),description:optional(4000),productTypeId:key,unitPoints:points,applyYear:year,applyMonths:months,active:z.boolean().default(true)}).strict().transform(({applyMonths,...v})=>({...v,monthMask:applyMonths.reduce((m,n)=>m|(1<<(n-1)),0)}));
 export const selectionDto=z.object({revision,items:z.array(z.object({source:z.enum(['SHARED','PERSONAL']),id:key,revision,quantity:z.number().int().min(1).max(100000).default(1)}).strict()).min(1).max(100)}).strict();
-export const reviewDto=z.object({revision,proposedRating:z.enum(levels).optional(),objectives:optional(2000),decision:z.enum(['APPROVE','RETURN']),note:optional(2000),draft:draftDto.optional()}).strict().refine(x=>x.decision!=='RETURN'||!!x.note.trim(),'Cần ghi rõ nội dung yêu cầu sửa');
+export const reviewDto=z.object({revision,approvedScore:z.number().finite().nonnegative().optional(),proposedRating:z.enum(levels).optional(),objectives:optional(2000),decision:z.enum(['APPROVE','RETURN']),note:optional(2000),draft:draftDto.optional()}).strict().refine(x=>x.decision!=='RETURN'||!!x.note.trim(),'Cần ghi rõ nội dung yêu cầu sửa');
 export const periodMonths=(p:any):number[]=>Array.from({length:p.kind==='YEAR'?12:p.kind==='QUARTER'?3:1},(_,i)=>Number(p.month)+i);
 export const standardDraft=(qty:number)=>({completedQty:qty,qualityOk:qty,qualityAbove:0,qualityRevise:0,progressOnTime:qty,progressAhead:0,progressLate:0,lateFactor:null,note:''});
 export function scoreProfessional(tasks:any[],drafts:any[],management:any,lead:boolean){

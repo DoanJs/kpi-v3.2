@@ -534,11 +534,12 @@ export class KpiService {
   if(!d.professional.complete)D.fail(422,'Cần có nhiệm vụ, phân loại đủ số lượng hoàn thành và nhập phần trăm cho từng mức chất lượng/tiến độ; lãnh đạo/chỉ huy cần tỷ lệ quản lý');
   // Legacy proposals are historical only; they no longer prevent a self-selected evaluation from being submitted.
  }
- private async recordReview(r:Repository,a:Actor,d:any,action:string,level:number,note:string,proposedRating?:string,objectives=''){
-  const suggested=rating(d.estimatedTotal,d.thresholds);
+ private async recordReview(r:Repository,a:Actor,d:any,action:string,level:number,note:string,proposedRating?:string,objectives='',approvedScore?:number){
+  const total=action==='APPROVE'?(approvedScore??d.estimatedTotal):d.estimatedTotal;
+  const suggested=rating(total,d.thresholds);
   const chosen=action==='SUBMIT'?d.evaluation.selfRating||suggested:action==='APPROVE'?proposedRating||suggested:null;
   await r.insert('reviewHistory',{id:D.id(),evaluationId:d.evaluation.id,actorId:a.id,actorName:a.displayName,action,level,note,createdAt:D.now(),
-   snapshot:JSON.stringify({policy:'V3.4',thresholds:d.thresholds,sections:d.sections,criteria:d.criteria,answers:d.answers,tasks:d.tasks,drafts:d.drafts,management:d.management,professional:d.professional,result:{rating:chosen,suggested,objectives:action==='APPROVE'?objectives:'',general:d.general.score,kpi:d.professional.kpi,total:d.estimatedTotal}})});
+   snapshot:JSON.stringify({policy:'V3.4',thresholds:d.thresholds,sections:d.sections,criteria:d.criteria,answers:d.answers,tasks:d.tasks,drafts:d.drafts,management:d.management,professional:d.professional,result:{rating:chosen,suggested,objectives:action==='APPROVE'?objectives:'',general:d.general.score,kpi:d.professional.kpi,total,calculatedTotal:d.estimatedTotal}})});
  }
  async submit(a:Actor,evalId:string,body?:unknown){
   return this.store.tx(async r=>{a=await this.actor(r,a);let d=await this.loadEvaluation(r,a,evalId);this.writable(d);this.checkComplete(d);
@@ -559,7 +560,7 @@ export class KpiService {
     if(v.draft){await this.persistDraft(r,d,v.draft);d=await this.loadEvaluation(r,a,evalId,true);}
     this.checkComplete(d);
    }
-   await this.recordReview(r,a,d,v.decision,level,v.note,v.proposedRating,v.objectives);
+   await this.recordReview(r,a,d,v.decision,level,v.note,v.proposedRating,v.objectives,v.approvedScore);
    await this.modify(r,'evaluations',evalId,{state:v.decision==='RETURN'?'RETURNED':level===1&&d.evaluation.approvalLevels===2?'UNIT_REVIEWED':'LOCKED'},v.revision);
    await this.audit(r,a,v.decision,'evaluations',evalId);return {ok:true};
   });
