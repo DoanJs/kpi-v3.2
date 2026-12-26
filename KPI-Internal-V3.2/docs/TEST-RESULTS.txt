@@ -1,0 +1,9 @@
+KPI Internal V3.2 — Verification
+Backend TypeScript build: PASS.
+Backend unit/flow + NestJS HTTP integration: 20/20 PASS.
+Frontend TypeScript + Vite production build: PASS.
+Frontend SSR and calculation contract parity: 2/2 PASS.
+Chromium smoke test PASS: admin catalog, hidden old modules, automatic period, select both libraries, multiple dynamic percentages, save/reload, submit/approve/lock, 1440px desktop and 390px mobile width, no JavaScript errors.
+Browser run with fictional data and MemoryStore, not live SQL Server.
+SQL Server actual migration, concurrency and backups: not tested on real SQL Server. DBA test staging before production.
+Existing aggregate percentage cap of 100% unchanged.
