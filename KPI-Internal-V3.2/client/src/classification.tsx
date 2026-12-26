@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {ClipboardCheck,Building2,ShieldCheck,Target,ChartNoAxesCombined,Award,Lightbulb,UserRoundCheck,ListChecks,MessageSquareText} from 'lucide-react';
 import {Row,api,fmt} from './api';
 import {Card,Field,Btn,Select,Alert,useResource,useAction} from './ui';
 import {useApp} from './context';
@@ -34,29 +35,30 @@ export function Classification({data,calc,own,review,choice,change,print=false}:
  const total=calc.total,auto=rating(total,data.thresholds||defaults),two=e.approvalLevels===2;
  const select=(key:string,label:string)=><Field label={label}><Select value={choice[key]||''} placeholder={auto?'Theo điểm · '+auto:'Theo điểm khi đủ dữ liệu'} options={options} onChange={v=>change({...choice,[key]:v})}/></Field>;
  const blank=print?'................................................':'Chưa có thông tin';
- return <div className="classification">
- <section className="card"><h2>I. Kết quả đánh giá cá nhân</h2>
+ const mark=(Icon:typeof Target)=>print?null:<Icon size={17} aria-hidden="true" className="summary-icon"/>;
+ return <div className={print?"classification":"classification kpi341-summary"}>
+ <section className="card"><h2>{mark(ClipboardCheck)}I. Kết quả đánh giá cá nhân</h2>
  {data.legacyLocked?<p>Phiếu đã khóa theo công thức cũ. Giữ nguyên kết quả đã duyệt.</p>:null}
  {total==null?<p>Chưa đủ dữ liệu để tính KPI và xếp loại.</p>:<>
- <p><b>KPI</b> = ({calc.ratios.map((n:number)=>fmt(n)).join(' + ')}) / {calc.ratios.length} × 100 = <strong>{fmt(calc.kpi)}%</strong></p>
- <p><b>Điểm dùng trong đánh giá, xếp loại cá nhân</b> = {fmt(calc.general)} + {fmt(calc.kpi)} × 0,7 = <strong>{fmt(total)}</strong></p>
+ <div className="summary-metrics"><p>{mark(ChartNoAxesCombined)}<b>KPI</b> = ({calc.ratios.map((n:number)=>fmt(n)).join(' + ')}) / {calc.ratios.length} × 100 = <strong>{fmt(calc.kpi)}%</strong></p>
+ <p>{mark(Target)}<b>Điểm dùng trong đánh giá, xếp loại cá nhân</b> = {fmt(calc.general)} + {fmt(calc.kpi)} × 0,7 = <strong>{fmt(total)}</strong></p></div>
  </>}
- {own?<div className="self-rating-row">{select('selfRating','Tự đề xuất mức xếp loại chất lượng')}</div>:<p>Tự đề xuất mức xếp loại chất lượng · <b>{self?.rating||blank}</b>{self&&self.total!==total?' (điểm khi gửi: '+fmt(self.total)+')':''}</p>}
- {total!=null&&!data.legacyLocked&&<p className="rating-hint">Gợi ý theo điểm{review?' đang chấm':''} · <b>{auto}</b></p>}
+ {own?<div className="self-rating-row">{select('selfRating','Tự đề xuất mức xếp loại chất lượng')}</div>:<p className="summary-detail">{mark(Award)}Tự đề xuất mức xếp loại chất lượng · <b>{self?.rating||blank}</b>{self&&self.total!==total?' (điểm khi gửi: '+fmt(self.total)+')':''}</p>}
+ {total!=null&&!data.legacyLocked&&<p className="rating-hint">{mark(Lightbulb)}Gợi ý theo điểm{review?' đang chấm':''} · <b>{auto}</b></p>}
  {print&&<p className="sign34">Cá nhân tự đánh giá<br/>Ký, ghi rõ họ tên</p>}</section>
  {[2,3].map(part=>{
  const level=part===2?(two?1:0):two?2:1;
  const active=review&&level===(e.state==='SUBMITTED'?1:2);
  const rec=cycle.find(x=>x.action==='APPROVE'&&x.level===level);
  return <section className="card" key={part}>
- <h2>{part===2?'II. Đề nghị của đơn vị nơi cán bộ công tác':'III. Phê duyệt của cấp có thẩm quyền'}</h2>
- {rec&&<small>{rec.actorName}</small>}
+ <h2>{mark(part===2?Building2:ShieldCheck)}{part===2?'II. Đề nghị của đơn vị nơi cán bộ công tác':'III. Phê duyệt của cấp có thẩm quyền'}</h2>
+ {rec&&<small>{mark(UserRoundCheck)}{rec.actorName}</small>}
  {!level&&!print&&<p className="single-review-note"><em>Tuyến một cấp duyệt trực tiếp tại phần III.</em></p>}
- <p>Chấm điểm · <b>{active?(total==null?'—':fmt(total)):rec?fmt(rec.result.total):blank}</b></p>
+ <p className="summary-score">{mark(Target)}Chấm điểm · <b>{active?(total==null?'—':fmt(total)):rec?fmt(rec.result.total):blank}</b></p>
  {active?<>{select('proposedRating','Đề xuất mức xếp loại')}<Field label="Mức độ đáp ứng mục tiêu, nhiệm vụ then chốt (nhóm 1, 2, 3)"><textarea rows={3} maxLength={2000} value={choice.objectives||''} onChange={ev=>change({...choice,objectives:ev.target.value})}/></Field></>:<>
- <p>Đề xuất mức xếp loại · <b>{rec?.result.rating||blank}</b></p>
- <p>Mức độ đáp ứng mục tiêu, nhiệm vụ then chốt (nhóm 1, 2, 3) · {rec?.result.objectives||blank}</p>
- {rec?.note&&<p>Nhận xét · {rec.note}</p>}</>}
+ <p className="summary-detail">{mark(Award)}Đề xuất mức xếp loại · <b>{rec?.result.rating||blank}</b></p>
+ <p className="summary-detail">{mark(ListChecks)}Mức độ đáp ứng mục tiêu, nhiệm vụ then chốt (nhóm 1, 2, 3) · {rec?.result.objectives||blank}</p>
+ {rec?.note&&<p className="summary-comment">{mark(MessageSquareText)}Nhận xét · {rec.note}</p>}</>}
  {print&&<p className="sign34">{part===2?'Lãnh đạo đơn vị':'Thủ trưởng đơn vị hoặc Thủ trưởng Cơ quan tham mưu Tổ chức cán bộ (nếu có) cấp có thẩm quyền phê duyệt'}<br/>Ký, ghi rõ họ tên và đóng dấu (nếu có)</p>}
  </section>})}</div>
 }
