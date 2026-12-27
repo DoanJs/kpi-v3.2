@@ -42,7 +42,7 @@ function Shell({user,logout}:{user:User;logout:()=>void}){
  useEffect(()=>{setMobile(false);window.scrollTo(0,0)},[loc.pathname]);useEffect(()=>{if(toast){const t=setTimeout(()=>setToast(''),3500);return()=>clearTimeout(t)}},[toast]);
  const nav=navigation.filter(n=>(!n.manage||user.role!=='MEMBER')&&(!n.admin||user.role==='ADMIN')&&(!n.staff||user.staffId));
  const currentPath=loc.pathname.replace(/\/+$/,'');
- const contentClass=/^\/(my|reviews)\/[^/]+$/.test(currentPath)?'evaluation-detail-wide':currentPath==='/reports'?'compact-list report-score-page':currentPath==='/my'?'compact-list my-evaluations-page':currentPath==='/library'?'compact-list work-library-page':currentPath==='/catalog'?'compact-list catalog-page':'';
+ const contentClass=/^\/(my|reviews)\/[^/]+$/.test(currentPath)?'evaluation-detail-wide':currentPath==='/settings'?'compact-list settings-wide':currentPath==='/reports'?'compact-list report-score-page':currentPath==='/my'?'compact-list my-evaluations-page':currentPath==='/library'?'compact-list work-library-page':currentPath==='/catalog'?'compact-list catalog-page':'';
  const active=nav.find(n=>n.path===loc.pathname)||nav.find(n=>n.path==='/my'&&loc.pathname.startsWith('/my/'));
  const doLogout=async()=>{try{await api('/auth/logout','POST',{});logout()}catch(e:any){setToast(e.message)}};
  if(!refs)return <div className="center-screen">{error?<ResourceError error={error} onRetry={reload}/>:<Loading/>}</div>;

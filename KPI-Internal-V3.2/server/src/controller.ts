@@ -19,6 +19,8 @@ export class ApiController{
   for(const [k,v] of attempts)if(v.expires<now)attempts.delete(k);const entry=attempts.get(key)||{n:0,expires:now+15*60*1000};if(entry.n>=12)throw new HttpException('Quá nhiều lần đăng nhập. Vui lòng thử lại sau.',429);entry.n++;attempts.set(key,entry);
   const result=await handle(()=>this.service.login(b?.username,b?.password));attempts.delete(key);res.cookie(COOKIE,result.token,{...cookieOptions(),maxAge:8*60*60*1000});return {user:result.user};
  }
+ @Get('auth/profile') profile(@Req()q:Request){return this.access(q,a=>this.service.ownProfile(a));}
+ @Patch('auth/profile') updateProfile(@Req()q:Request,@Body()b:unknown){return this.access(q,a=>this.service.updateOwnProfile(a,b),true);}
  @Get('auth/me') me(@Req()req:Request){return this.access(req,a=>({user:a}));}
  @Post('auth/logout') async logout(@Req()req:Request,@Res({passthrough:true})res:Response){origin(req);await handle(()=>this.service.logout(token(req)));res.clearCookie(COOKIE,cookieOptions());return {ok:true};}
  @Post('auth/change-password') changePassword(@Req()q:Request,@Body()b:any){return this.access(q,a=>this.service.changePassword(a,b,token(q)),true);}

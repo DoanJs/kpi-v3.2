@@ -93,6 +93,21 @@ export class KpiService {
    await this.audit(r,a,'CHANGE_PASSWORD','users',a.id);return {ok:true};
   });
  }
+ async ownProfile(a:Actor,r:Repository=this.store){
+  const st=await this.activeStaff(r,a);
+  return {rankName:st.rankName??'',positionName:st.positionName??'',revision:st.revision};
+ }
+ async updateOwnProfile(a:Actor,body:unknown){
+  const schema=D.staffDto.pick({rankName:true,positionName:true}).required().extend({revision:D.revision}).strict();
+  const {revision,rankName,positionName}=D.parse(schema,body);
+  return this.store.tx(async r=>{
+   const user=await this.actor(r,a);
+   const staff=await this.activeStaff(r,user);
+   await this.modify(r,'staff',staff.id,{rankName,positionName},revision);
+   await this.audit(r,user,'UPDATE_PROFILE','staff',staff.id);
+   return this.ownProfile(user,r);
+  });
+ }
  async references(a:Actor){
   const r=this.store,units=await r.list('units'),sc=await this.scope(a,r);
   const visibleUnits=a.role==='ADMIN'?units:a.role==='MANAGER'?units.filter(u=>sc.has(u.id)):units.filter(u=>u.id===a.scopeUnitId);
