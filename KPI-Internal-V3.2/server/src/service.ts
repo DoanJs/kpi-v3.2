@@ -1,6 +1,7 @@
+import {scoreHistory} from './score-history';
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
-import { SqlStore, Repository, Store, Row } from './store';
+import { recordedTotal, SqlStore, Repository, Store, Row } from './store';
 import * as D from './domain';
 import {defaults,pointsOf,rating} from './rating';
 import seed from './criteria-seed.json';
@@ -372,10 +373,28 @@ export class KpiService {
    await this.audit(r,a,'APPROVE','proposals',p.id);return must(await r.get('proposals',p.id));
   });
  }
+ // Only load already authorized evaluations. The last submission starts a fresh approval cycle.
+ private async listScores(ids:string[]){
+  const scores=new Map<string,{self:number|null;level1:number|null;level2:number|null}>();
+  if(!ids.length)return scores;
+  const events:Row[]=this.store.scoreEvents?await this.store.scoreEvents(ids):
+   (await Promise.all(ids.map(evaluationId=>this.store.list('reviewHistory',{evaluationId})))).flat()
+    .map(e=>({...e,total:recordedTotal(e.snapshot)}));
+  for(const h of events.sort((a,b)=>a.createdAt-b.createdAt||a.level-b.level)){
+   if(h.action==='SUBMIT')scores.set(h.evaluationId,{self:h.total,level1:null,level2:null});
+   if(h.action!=='APPROVE')continue;
+   const row=scores.get(h.evaluationId)??{self:null,level1:null,level2:null};
+   if(Number(h.level)===1)row.level1=h.total;
+   if(Number(h.level)===2)row.level2=h.total;
+   scores.set(h.evaluationId,row);
+  }
+  return scores;
+ }
  async myEvaluations(a:Actor){
   if(!a.staffId)return [];
   const es=await this.store.list('evaluations',{staffId:a.staffId}),assignments=await this.store.list('assignments',{staffId:a.staffId}),periods=await this.store.list('periods');
-  return (await Promise.all(es.map(async e=>{const tasks=[...assignments.filter(x=>x.periodId===e.periodId),...await this.store.list('selfTasks',{evaluationId:e.id})];return {...e,period:periods.find(p=>p.id===e.periodId),taskCount:tasks.length,assignedPoints:tasks.reduce((s,x)=>s+Math.round(Number(x.assignedPoints)*10000),0)/10000}}))).sort((x,y)=>(y.period?.year||0)-(x.period?.year||0)||(y.period?.month||0)-(x.period?.month||0));
+  const scores=await this.listScores(es.filter(e=>['LOCKED','UNIT_REVIEWED'].includes(e.state)).map(e=>e.id));
+  return (await Promise.all(es.map(async e=>{const tasks=[...assignments.filter(x=>x.periodId===e.periodId),...await this.store.list('selfTasks',{evaluationId:e.id})];return {...e,scores:scores.get(e.id),period:periods.find(p=>p.id===e.periodId),taskCount:tasks.length,assignedPoints:tasks.reduce((s,x)=>s+Math.round(Number(x.assignedPoints)*10000),0)/10000}}))).sort((x,y)=>(y.period?.year||0)-(x.period?.year||0)||(y.period?.month||0)-(x.period?.month||0));
  }
  private async activeStaff(r:Repository,a:Actor){
   if(!a.staffId)D.fail(403,'Tài khoản chưa liên kết hồ sơ cán bộ');
@@ -452,7 +471,7 @@ export class KpiService {
   const management={total:e.managementTotal??null,passed:e.managementPassed??null,note:e.managementNote||''};
   const general=D.scoreGeneral(criteria,answers),professional=D.scoreProfessional(tasks,drafts,management,e.subjectType!=='CBCS');
   const logs=(await r.list('reviewHistory',{evaluationId:evalId})).sort((x,y)=>x.createdAt-y.createdAt||x.level-y.level);
-  const history=logs.map(({snapshot,...x})=>({...x,result:JSON.parse(snapshot).result}));
+  const history=scoreHistory(logs);
   const locked=e.state==='LOCKED'&&logs.length?JSON.parse(logs[logs.length-1].snapshot):null;
   const settings=locked?.thresholds||must(await r.get('ratingSettings','default'));
   const {excellent,good,passMark}=settings;
@@ -476,8 +495,10 @@ export class KpiService {
   const hs=(await this.store.list('reviewHistory',{actorId:a.id})).filter(h=>['APPROVE','RETURN'].includes(h.action)).sort((x,y)=>y.createdAt-x.createdAt);
   const rows=await this.store.list('evaluations'),periods=await this.store.list('periods'),latest=new Map<string,Row>();
   for(const h of hs)if(!latest.has(h.evaluationId))latest.set(h.evaluationId,h);
-  return rows.filter(e=>latest.has(e.id)&&[e.reviewer1Id,e.reviewer2Id].includes(a.staffId)&&e.staffId!==a.staffId).map(e=>{
-   const h=latest.get(e.id)!;return {id:e.id,staffNameSnapshot:e.staffNameSnapshot,unitNameSnapshot:e.unitNameSnapshot,subjectType:e.subjectType,state:e.state,period:periods.find(p=>p.id===e.periodId),lastAction:h.action,lastAt:h.createdAt,note:h.note,canOpen:e.state==='LOCKED'&&h.action==='APPROVE'||!!this.reviewLevel(e,a)};
+  const allowed=rows.filter(e=>latest.has(e.id)&&[e.reviewer1Id,e.reviewer2Id].includes(a.staffId)&&e.staffId!==a.staffId);
+  const scores=await this.listScores(allowed.filter(e=>e.state==='LOCKED'&&latest.get(e.id)?.action==='APPROVE').map(e=>e.id));
+  return allowed.map(e=>{
+   const h=latest.get(e.id)!;return {id:e.id,scores:scores.get(e.id),staffNameSnapshot:e.staffNameSnapshot,unitNameSnapshot:e.unitNameSnapshot,subjectType:e.subjectType,state:e.state,period:periods.find(p=>p.id===e.periodId),lastAction:h.action,lastAt:h.createdAt,note:h.note,canOpen:e.state==='LOCKED'&&h.action==='APPROVE'||!!this.reviewLevel(e,a)};
   }).sort((x,y)=>y.lastAt-x.lastAt);
  }
  async exportEvaluation(a:Actor,evalId:string,review=false){

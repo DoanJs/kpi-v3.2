@@ -18,7 +18,7 @@ export async function api<T=any>(path:string,method='GET',body?:unknown):Promise
  return data;
 }
 
-export async function downloadWord(path:string,filename:string){
+export async function fetchWord(path:string){
  const mime='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
  const request=(url:string)=>fetch('/api'+url,{credentials:'same-origin',cache:'no-store',headers:{Accept:mime}});
  const isHtml=(r:Response)=>r.headers.get('content-type')?.includes('text/html');
@@ -34,6 +34,12 @@ export async function downloadWord(path:string,filename:string){
  const file=await r.blob();
  if(file.size<22||new DataView(await file.slice(0,4).arrayBuffer()).getUint32(0,true)!==0x04034b50)
   throw new ApiError('Máy chủ trả về dữ liệu không đúng định dạng Word.',502);
+ return file;
+}
+export async function downloadWord(path:string,filename:string){
+ saveDownload(await fetchWord(path),filename);
+}
+export function saveDownload(file:Blob,filename:string){
  const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=filename.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_');document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
 export const wordFileName=(e:Row,period:Row)=>'KPI - '+e.staffNameSnapshot+' - '+(period?.label||'Đánh giá')+'.docx';

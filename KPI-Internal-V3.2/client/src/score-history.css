@@ -1,0 +1,81 @@
+.sh-wrap,.sh-empty{color:#19354c;container-type:inline-size;min-width:0;overflow-wrap:anywhere;font-size:14px}
+.sh-empty,.sh-wrap article,.sh-wrap aside button,.sh-summary{border:1px solid #dbe5ec;background:white;border-radius:15px}
+.sh-empty,.sh-summary,.sh-summary>div:first-child,.sh-wrap aside b,.sh-pair,.sh-title,.sh-note,.sh-filters,.sh-delta{display:flex;align-items:center;gap:9px}
+.sh-empty{justify-content:center;padding:36px;color:#526980}
+.sh-summary{padding:18px 22px;background:linear-gradient(110deg,#102e49,#0b5865 75%,#096e68);color:white;gap:22px;flex-wrap:wrap}
+.sh-summary>div:first-child{margin-right:auto;font-size:17px}
+.sh-summary svg{color:#94ebdd;flex:none}
+.sh-wrap small,.sh-wrap b,.sh-wrap strong{display:block;line-height:1.45}
+.sh-wrap small,.sh-info{font-size:12.5px;color:#566c82}
+.sh-summary small{color:#ceeeef}
+.sh-summary strong{font-size:22px;color:white}
+.sh-delta{display:inline-flex;font-weight:700;border-radius:8px;background:#eef3f8;color:#465e74;font-size:13px;padding:5px 7px;gap:2px;white-space:nowrap}
+.sh-up{background:#d9faed;color:#006448}.sh-down{background:#ffe7eb;color:#b32147}
+.sh-delta svg{color:inherit}
+.sh-grid{display:grid;grid-template-columns:245px minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}
+.sh-wrap aside{display:grid;gap:10px;min-width:0;max-height:610px;overflow:auto}
+.sh-wrap button{font:inherit;color:inherit;cursor:pointer;transition:background .15s,border-color .15s}
+.sh-wrap aside button{padding:14px;text-align:left;display:grid;gap:5px}
+.sh-wrap aside b{color:#27577a;gap:6px}
+.sh-wrap aside strong{margin-left:auto}
+.sh-wrap aside button:hover,.sh-wrap aside button[aria-pressed=true]{border-color:#21998d;background:#f1fcfa}
+.sh-wrap aside button[aria-pressed=true]{box-shadow:inset 4px 0 #078379}
+.sh-wrap em{justify-self:start;font-style:normal;color:#52677e;font-size:12px;font-weight:600}
+.sh-wrap .sh-highlight{background:#eeebff;color:#6240b3;padding:3px 8px;border-radius:6px}
+.sh-wrap article{padding:20px;min-width:0}
+.sh-title{color:#066e67;font-size:17px;font-weight:700}
+.sh-pair{gap:16px;flex-wrap:wrap;margin:14px 0}
+.sh-pair>div:last-of-type{color:#00756c}
+.sh-note{background:#f4f2ff;color:#58468e;padding:12px;border-radius:9px;white-space:pre-wrap}
+.sh-note svg{flex:none}
+.sh-filters{flex-wrap:wrap;margin:16px 0;gap:6px}
+.sh-filters button{border-radius:9px;padding:7px 10px;font-size:13px;font-weight:600;border:1px solid #dbe5ec;background:white}
+.sh-filters button:hover{background:#ebf6fa}
+.sh-filters button[aria-pressed=true]{background:#087770;color:white;border-color:#087770}
+.sh-row{display:grid;grid-template-columns:1.3fr 1fr 1fr minmax(105px,auto);font-size:13px;line-height:1.55;color:#52677c;border-bottom:1px solid #e7eef3}
+.sh-row:last-child{border:0}
+.sh-row>*{padding:14px 10px;white-space:pre-line;min-width:0}
+.sh-row b,.sh-row strong{color:#19354c;margin-top:4px}
+.sh-row small{color:#475bae;font-weight:600}
+.sh-row>div:nth-child(3),.sh-row>div:nth-child(3) strong{color:#066c62;background:#f0fbf8}
+.sh-head{background:#edf4f8;font-weight:600;border-radius:8px 8px 0 0}
+.sh-head>*{padding-block:9px}
+@container (max-width:940px){
+ .sh-grid{grid-template-columns:100%}
+ .sh-wrap aside{display:flex;padding-bottom:5px}
+ .sh-wrap aside button{flex:0 0 223px}
+}
+@container (max-width:670px){
+ .sh-summary{gap:10px;padding:14px}.sh-summary>div:first-child{width:100%}.sh-summary strong{font-size:18px}
+ .sh-wrap article{padding:13px}.sh-pair{gap:8px}.sh-pair>div{width:100%}.sh-pair>svg{display:none}
+ .sh-head{display:none}.sh-row{grid-template-columns:1fr 1fr;border-top:1px solid #e7eef3;border-bottom:none}
+ .sh-row>div{padding:10px 6px}.sh-row>div:first-child,.sh-row>div:last-child{grid-column:1/-1}
+ .sh-row>div:nth-child(2):before,.sh-row>div:nth-child(3):before,.sh-row>div:last-child:before{display:block;font-size:12px;font-weight:700;content:attr(data-label);margin-bottom:5px}
+ .sh-row>div:nth-child(3):before{content:attr(data-label)}.sh-row>div:last-child:before{content:'Chênh lệch';display:inline;margin-right:10px}
+}
+.sh-dialog{display:contents}
+.sh-dialog .modal.wide{width:min(1250px,100%);background:#f4f8fb}
+.sh-dialog .sh-wrap,.sh-dialog .sh-empty{margin:18px}
+.sh-dialog .sh-title{font-size:16px;margin-bottom:12px}
+.sh-dialog .sh-mode{margin-top:0;color:#435973;font-weight:600}
+.sh-dialog .sh-summary{gap:14px}
+.sh-dialog .sh-row small{font-weight:700}
+.sh-dialog .sh-row>div:nth-child(2) strong,.sh-dialog .sh-row>div:nth-child(3) strong{font-size:15px}
+.sh-dialog .sh-head>span:nth-child(2){color:#354fa4}
+.sh-dialog .sh-head>span:nth-child(3){color:#04655c}
+.sh-dialog .sh-row>div:nth-child(2){background:#f6f8ff}
+.sh-dialog .sh-row>div:nth-child(2) strong{color:#354fa4}
+.sh-dialog .sh-delta{font-variant-numeric:tabular-nums}
+.v3-history-row .sh-trigger{display:inline-flex;align-items:center;justify-content:center;gap:7px;margin-top:6px;border:1px solid #d7d4fb;border-radius:9px;padding:8px 11px;color:#5141a6;background:#efedff;cursor:pointer;font:inherit;font-weight:600}
+.v3-history-row .sh-trigger:hover{background:#e3dfff;border-color:#bcb4ee}
+.v3-history-row .sh-trigger:focus-visible{outline:2px solid #6554bf;outline-offset:2px}
+.v3-history-row .sh-trigger svg{flex:none}
+@media(max-width:540px){.v3-timeline .v3-history-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:8px}.v3-history-row>div{display:contents}.v3-history-row>div>*{grid-column:2/-1;justify-self:start;overflow-wrap:anywhere}.v3-history-row>div>b{grid-column:2;grid-row:1;align-self:center}.v3-history-row>strong{grid-column:3;grid-row:1;align-self:center}.v3-history-row>div small,.v3-history-row .sh-trigger{margin:0}}
+@media(max-width:700px){
+ .sh-dialog .sh-wrap,.sh-dialog .sh-empty{margin:9px}
+ .sh-dialog .sh-summary>div:not(:first-child){width:100%}
+ .sh-dialog .sh-summary>svg{display:none}
+ .sh-dialog .sh-summary>div:not(:first-child){display:flex;align-items:center;justify-content:space-between;gap:8px}
+ .sh-dialog .sh-summary strong{white-space:nowrap}
+}
+@container (min-width:671px){.sh-dialog .sh-row{grid-template-columns:1.3fr 1fr 1fr 155px}}

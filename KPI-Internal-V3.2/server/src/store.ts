@@ -18,6 +18,7 @@ export interface Repository{
  remove(table:Table,filter:Filter):Promise<void>;
 }
 export interface Store extends Repository{
+ scoreEvents?(ids:string[]):Promise<Row[]>;
  tx<T>(run:(repo:Repository)=>Promise<T>):Promise<T>;
 }
 const safeKey=(key:string)=>{if(!/^[A-Za-z][A-Za-z0-9_]*$/.test(key))throw new Error('Invalid identifier');return '['+key+']';};
@@ -74,6 +75,21 @@ export class SqlStore implements Store,OnModuleDestroy {
   if(!schema.recordset[0]?.selfBreakdown||!schema.recordset[0]?.draftBreakdown){await this.pool.close();throw new Error('Thiếu schema V3.2. DBA cần chạy migration 05 trước khi khởi động.');}
   this.repo=new SqlRepository(this.pool);
  }
+ async scoreEvents(ids:string[]){
+  const events:Row[]=[];
+  for(let start=0;start<ids.length;start+=50){
+   const request=this.pool.request();
+   const params=ids.slice(start,start+50).map((id,i)=>{
+    request.input('id'+i,sql.NVarChar(128),id);
+    return '@id'+i;
+   });
+   const result=await request.query("SELECT id,evaluationId,action,level,createdAt,snapshot FROM dbo.KpiReviewHistory WHERE evaluationId IN ("+params.join(',')+") AND action IN ('SUBMIT','APPROVE')");
+   for(const {snapshot,...event} of result.recordset){
+    events.push({...event,id:event.id,total:recordedTotal(snapshot)});
+   }
+  }
+  return events;
+ }
  list(t:Table,f?:Filter){return this.repo.list(t,f);}
  get(t:Table,id:string){return this.repo.get(t,id);}
  insert(t:Table,r:Row){return this.repo.insert(t,r);}
@@ -90,4 +106,11 @@ export class SqlStore implements Store,OnModuleDestroy {
   }catch(e){try{await tx.rollback()}catch{}throw e;}
  }
  async onModuleDestroy(){await this.pool?.close();}
+}
+
+export function recordedTotal(snapshot:string){
+ try{
+  const total=JSON.parse(snapshot)?.result?.total;
+  return typeof total==='number'&&Number.isFinite(total)?total:null;
+ }catch{return null}
 }

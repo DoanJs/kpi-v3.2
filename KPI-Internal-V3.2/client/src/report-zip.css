@@ -1,0 +1,10 @@
+.kpi-report-card .report-filter-fields{min-width:0;padding:0;margin:0;border:0}
+.report-zip-bar,.report-zip-bar strong,.report-zip-bar label,.report-zip-progress{display:flex;align-items:center;gap:8px;color:#105e5c}
+.report-zip-bar{flex-wrap:wrap;gap:12px 22px;margin:0 0 15px;padding:11px 14px;border:1px solid #cde6e4;border-radius:12px;background:linear-gradient(110deg,#f1fbf8,#eef5ff)}
+.report-zip-bar strong{margin-right:auto}
+.report-zip-bar label{font-weight:600;cursor:pointer}
+.kpi-report-card input.report-zip-check{accent-color:#077974;width:17px;height:17px;padding:0;margin:0;cursor:pointer;vertical-align:middle}
+.report-zip-bar .btn{background:linear-gradient(115deg,#08766d,#15538b);color:white;box-shadow:0 3px 8px #195f811c;min-height:40px}
+.report-zip-bar .btn:hover:not(:disabled){filter:brightness(1.1)}
+.report-zip-bar .btn:disabled{opacity:.55}
+@media(max-width:700px){.report-zip-bar .btn{width:100%}.report-zip-bar{gap:12px}}
