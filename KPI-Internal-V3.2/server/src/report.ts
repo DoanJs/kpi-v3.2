@@ -24,6 +24,14 @@ function zip(files:Record<string,string|Buffer>){
  const dir=Buffer.concat(directory),end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50);end.writeUInt16LE(Object.keys(files).length,8);end.writeUInt16LE(Object.keys(files).length,10);end.writeUInt32LE(dir.length,12);end.writeUInt32LE(offset,16);
  return Buffer.concat([...chunks,dir,end]);
 }
+function reportPeriod(period:{kind?:string;month?:number;year:number}){
+ if(period.kind==='YEAR')return {title:'năm '+period.year,unit:'năm'};
+ const month=Number(period.month);
+ if(!Number.isInteger(month)||month<1||month>12)throw new Error('Kỳ đánh giá thiếu tháng hợp lệ');
+ if(period.kind==='QUARTER')return {title:'quý '+Math.ceil(month/3)+' - năm '+period.year,unit:'quý'};
+ return {title:'tháng '+String(month).padStart(2,'0')+' năm '+period.year,unit:'tháng'};
+}
+
 export function buildKpiDocx(d:any,snapshot:any,history:Row[]){
  const e=d.evaluation,lead=e.subjectType!=='CBCS',sections=snapshot.sections||d.sections,criteria=snapshot.criteria||d.criteria,answers=snapshot.answers,tasks=snapshot.tasks,drafts=snapshot.drafts,management=snapshot.management,result=snapshot.result;
  const professional=snapshot.professional||scoreProfessional(tasks,drafts,management,lead);
@@ -37,7 +45,8 @@ export function buildKpiDocx(d:any,snapshot:any,history:Row[]){
  const final=cycle.filter(h=>h.action==='APPROVE').slice(-1)[0];
  const date=new Date(Number(final?.createdAt||Date.now()));
  const dateParts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric'}).format(date).split('/');
- Object.assign(fields,{YEAR_TITLE:'Tiêu chí chung và tiêu chí thực hiện nhiệm vụ công tác chuyên môn đối với cá nhân năm '+d.period.year,NAME:'Họ và tên: '+e.staffNameSnapshot,RANK_POSITION:'Cấp bậc: '+(e.rankSnapshot||'')+'; Chức vụ: '+(e.positionSnapshot||''),UNIT:'Đơn vị công tác: '+e.unitNameSnapshot,SPECIALTY:'Chức danh chuyên môn, nghiệp vụ: '+(e.specialtySnapshot||''),UNIT_NAME:e.unitNameSnapshot,DATE:'Đà Nẵng, ngày '+dateParts[0]+' tháng '+dateParts[1]+' năm '+dateParts[2],GENERAL:number(result.general),BASE:number(professional.base),QTY:number(professional.quantity),QUALITY:number(professional.quality),PROGRESS:number(professional.progress),R0:number(professional.ratios[0]),R1:number(professional.ratios[1]),R2:number(professional.ratios[2]),KPI:'KPI = ('+professional.ratios.map((x:number)=>number(x)).join('+')+')/'+professional.ratios.length+'*100 = '+number(result.kpi)+'.',TOTAL:'Điểm dùng trong đánh giá, xếp loại cá nhân = '+number(result.general)+'+'+number(result.kpi)+'*0,7 = '+number(result.calculatedTotal??result.total)+'.',SELF:'Tự đề xuất mức xếp loại chất lượng: '+(self?.rating||blank),SIGN1:e.staffNameSnapshot});
+ const period=reportPeriod(d.period);
+ Object.assign(fields,{YEAR_TITLE:'Tiêu chí chung và tiêu chí thực hiện nhiệm vụ công tác chuyên môn đối với cá nhân '+period.title,NAME:'Họ và tên: '+e.staffNameSnapshot,RANK_POSITION:'Cấp bậc: '+(e.rankSnapshot||'')+'; Chức vụ: '+(e.positionSnapshot||''),UNIT:'Đơn vị công tác: '+e.unitNameSnapshot,SPECIALTY:'Chức danh chuyên môn, nghiệp vụ: '+(e.specialtySnapshot||''),UNIT_NAME:e.unitNameSnapshot,DATE:'Đà Nẵng, ngày '+dateParts[0]+' tháng '+dateParts[1]+' năm '+dateParts[2],GENERAL:number(result.general),BASE:number(professional.base),QTY:number(professional.quantity),QUALITY:number(professional.quality),PROGRESS:number(professional.progress),R0:number(professional.ratios[0]),R1:number(professional.ratios[1]),R2:number(professional.ratios[2]),KPI:'KPI = ('+professional.ratios.map((x:number)=>number(x)).join('+')+')/'+professional.ratios.length+'*100 = '+number(result.kpi)+'.',TOTAL:'Điểm dùng trong đánh giá, xếp loại cá nhân = '+number(result.general)+'+'+number(result.kpi)+'*0,7 = '+number(result.calculatedTotal??result.total)+'.',SELF:'Tự đề xuất mức xếp loại chất lượng: '+(self?.rating||blank),SIGN1:e.staffNameSnapshot});
  const expected=lead?['1.1','1.2','1.3','1.4','1.5','1.6','1.7','1.8','1.9','2.1','2.2','2.3','2.4','3.1','3.2','3.3','3.4']:['1.1','1.2','1.3','1.4','1.5','1.6','1.7','1.8','1.9','1.10','2.1','2.2','2.3','2.4','3.1'];
  for(const [si,section] of sections.entries()){
   const items=criteria.filter((c:Row)=>c.sectionId===section.id);
@@ -61,7 +70,10 @@ export function buildKpiDocx(d:any,snapshot:any,history:Row[]){
   return replace(template.row,Object.fromEntries(vals.map((v,j)=>['TASK_'+j,v])));
  }).join('');
  const marker='@@TASK_ROWS@@';
- const finalDocument=template.document.split(marker).map(part=>replace(part,fields)).join(rows);
+ // In both official templates the period unit in the introduction is a standalone run.
+ // Change the template before merging any names, notes or task descriptions.
+ const document=template.document.replace('<w:t>năm</w:t>','<w:t>'+period.unit+'</w:t>');
+ const finalDocument=document.split(marker).map(part=>replace(part,fields)).join(rows);
  const files:Record<string,string|Buffer>=Object.fromEntries(Object.entries(template.parts).map(([k,v])=>[k,Buffer.from(v,'base64')]));
  files['word/document.xml']=finalDocument;return zip(files);
 }
