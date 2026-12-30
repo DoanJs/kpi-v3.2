@@ -4,13 +4,15 @@ import {KpiService,Actor} from './service';
 const COOKIE='kpi_internal_session';
 const token=(r:Request)=>r.headers.cookie?.split(';').map(x=>x.trim()).find(x=>x.startsWith(COOKIE+'='))?.slice(COOKIE.length+1);
 const cookieOptions=()=>({httpOnly:true,secure:process.env.COOKIE_SECURE==='true',sameSite:'strict' as const,path:'/api'});
-async function handle<T>(fn:()=>Promise<T>|T):Promise<T>{try{return await fn()}catch(e:any){if(e instanceof HttpException)throw e;if(e?.status&&Number.isInteger(e.status)&&e.status>=400&&e.status<500)throw new HttpException(e.message,e.status);console.error('API failure:',e?.code||e?.name||'unknown');throw new HttpException('Máy chủ không thể xử lý yêu cầu.',500);}}
+async function handle<T>(fn:()=>Promise<T>|T):Promise<T>{try{return await fn()}catch(e:any){if(e?.status===503)throw new HttpException('Hệ thống đang bảo trì. Chỉ quản trị viên được truy cập.',503);if(e instanceof HttpException)throw e;if(e?.status&&Number.isInteger(e.status)&&e.status>=400&&e.status<500)throw new HttpException(e.message,e.status);console.error('API failure:',e?.code||e?.name||'unknown');throw new HttpException('Máy chủ không thể xử lý yêu cầu.',500);}}
 function origin(req:Request){if(req.get('origin')!==process.env.APP_ORIGIN)throw new HttpException('Nguồn yêu cầu không hợp lệ',403);if(!req.is('application/json'))throw new HttpException('Yêu cầu JSON',415);}
 const attempts=new Map<string,{n:number;expires:number}>();
 @Controller('api')
 export class ApiController{
  constructor(private readonly service:KpiService){}
  private access<T>(req:Request,fn:(a:Actor)=>Promise<T>|T,write=false){if(write)origin(req);return handle(async()=>fn(await this.service.auth(token(req))));}
+ @Get('maintenance') maintenance(@Req()q:Request){return handle(async()=>{await this.service.auth(token(q),true);return this.service.maintenance()});}
+ @Patch('maintenance') setMaintenance(@Req()q:Request,@Body()b:unknown){return this.access(q,a=>this.service.setMaintenance(a,b),true);}
  @Get('rating-settings') thresholds(@Req()q:Request){return this.access(q,a=>this.service.thresholds(a));}
  @Patch('rating-settings') updateThresholds(@Req()q:Request,@Body()b:any){return this.access(q,a=>this.service.updateThresholds(a,b),true);}
  @Get('health') health(){return {status:'ok',service:'kpi-internal',version:'3.4.0',wordExport:true,phase:'self-evaluation-dynamic-percentages'};}
@@ -21,7 +23,7 @@ export class ApiController{
  }
  @Get('auth/profile') profile(@Req()q:Request){return this.access(q,a=>this.service.ownProfile(a));}
  @Patch('auth/profile') updateProfile(@Req()q:Request,@Body()b:unknown){return this.access(q,a=>this.service.updateOwnProfile(a,b),true);}
- @Get('auth/me') me(@Req()req:Request){return this.access(req,a=>({user:a}));}
+ @Get('auth/me') me(@Req()req:Request){return handle(async()=>({user:await this.service.auth(token(req),true)}));}
  @Post('auth/logout') async logout(@Req()req:Request,@Res({passthrough:true})res:Response){origin(req);await handle(()=>this.service.logout(token(req)));res.clearCookie(COOKIE,cookieOptions());return {ok:true};}
  @Post('auth/change-password') changePassword(@Req()q:Request,@Body()b:any){return this.access(q,a=>this.service.changePassword(a,b,token(q)),true);}
  @Get('references') references(@Req()q:Request){return this.access(q,a=>this.service.references(a));}

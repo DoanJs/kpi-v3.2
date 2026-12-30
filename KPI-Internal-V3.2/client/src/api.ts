@@ -14,6 +14,7 @@ export class ApiError extends Error{status:number;constructor(message:string,sta
 export async function api<T=any>(path:string,method='GET',body?:unknown):Promise<T>{
  const r=await fetch('/api'+path,{method,credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json',...(method!=='GET'?{'Content-Type':'application/json'}:{})},...(method!=='GET'?{body:JSON.stringify(body??{})}:{})});
  const data=await r.json().catch(()=>({}));
+ if(r.status===503&&path!=='/auth/login')window.dispatchEvent(new Event('kpi-maintenance'));
  if(!r.ok){if(r.status===401&&path!=='/auth/login'&&path!=='/auth/me')window.dispatchEvent(new Event('kpi-session-expired'));throw new ApiError(data.message||('Lỗi máy chủ '+r.status),r.status);}
  return data;
 }

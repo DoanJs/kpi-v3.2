@@ -3,7 +3,7 @@ import sql from 'mssql';
 export type Row=Record<string,any> & {id:string};
 export type Filter=Record<string,string|number|boolean|null>;
 export const tables={
- ratingSettings:'KpiRatingSettings',units:'KpiUnits',staff:'KpiStaff',users:'KpiUsers',sessions:'KpiSessions',
+ appConfig:'KpiAppConfig',ratingSettings:'KpiRatingSettings',units:'KpiUnits',staff:'KpiStaff',users:'KpiUsers',sessions:'KpiSessions',
  types:'KpiProductTypes',catalog:'KpiCatalog',versions:'KpiCatalogVersions',targets:'KpiCatalogTargets',
  periods:'KpiPeriods',batches:'KpiBatches',batchItems:'KpiBatchItems',batchRecipients:'KpiBatchRecipients',batchItemRecipients:'KpiBatchItemRecipients',
  assignments:'KpiAssignments',templates:'KpiCriterionTemplates',sections:'KpiCriterionSections',criteria:'KpiCriterionItems',
@@ -18,6 +18,7 @@ export interface Repository{
  remove(table:Table,filter:Filter):Promise<void>;
 }
 export interface Store extends Repository{
+ userWithMaintenance?(userId:string):Promise<{user:Row|undefined;config:Row|undefined}>;
  scoreEvents?(ids:string[]):Promise<Row[]>;
  tx<T>(run:(repo:Repository)=>Promise<T>):Promise<T>;
 }
@@ -74,6 +75,16 @@ export class SqlStore implements Store,OnModuleDestroy {
   if(!schema.recordset[0]?.calendar||!schema.recordset[0]?.recipients||!schema.recordset[0]?.proposals||!schema.recordset[0]?.selfTasks||!schema.recordset[0]?.personal||!schema.recordset[0]?.history||!schema.recordset[0]?.periodKind){await this.pool.close();throw new Error('Thiếu schema V3. DBA cần chạy các migration 03 và 04 theo thứ tự.');}
   if(!schema.recordset[0]?.selfBreakdown||!schema.recordset[0]?.draftBreakdown){await this.pool.close();throw new Error('Thiếu schema V3.2. DBA cần chạy migration 05 trước khi khởi động.');}
   this.repo=new SqlRepository(this.pool);
+ }
+ // Fetch the gate in the same SQL round trip as the session's user.
+ async userWithMaintenance(userId:string){
+  const request=this.pool.request();
+  request.input('uid',sql.VarChar(64),userId);
+  const result=await request.query(`
+   SELECT id,username,displayName,[role],staffId,scopeUnitId,active,revision,createdAt FROM dbo.KpiUsers WHERE id=@uid;
+   SELECT id,[mode],startsAt FROM dbo.KpiAppConfig WHERE id='maintenance';`);
+  const sets=result.recordsets as unknown as Row[][];
+  return {user:sets[0][0],config:sets[1][0]};
  }
  async scoreEvents(ids:string[]){
   const events:Row[]=[];

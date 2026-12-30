@@ -1,3 +1,4 @@
+import {maintenanceState,maintenanceUpdate} from './maintenance';
 import {scoreHistory} from './score-history';
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
@@ -17,6 +18,24 @@ const trimCode=(c:string)=>c.trim().toUpperCase();
 export class KpiService {
  private readonly store:Store;
  constructor(db:SqlStore){this.store=db;}
+ private checkMaintenance(config:Row|undefined,role:string){
+  if(role==='ADMIN')return;
+  if(!config||maintenanceState(config).phase==='active')throw Object.assign(new Error('Hệ thống đang bảo trì. Chỉ quản trị viên được truy cập.'),{status:503});
+ }
+ async maintenance(){
+  return maintenanceState(must(await this.store.get('appConfig','maintenance'),'Chưa khởi tạo lịch bảo trì'));
+ }
+ async setMaintenance(a:Actor,body:unknown){
+  this.admin(a);
+  return this.store.tx(async r=>{
+   this.admin(await this.actor(r,a));
+   const current=must(await r.get('appConfig','maintenance'));
+   const data=maintenanceUpdate(body,current);
+   await this.modify(r,'appConfig','maintenance',data,current.revision);
+   await this.audit(r,a,'MAINTENANCE_'+data.mode.toUpperCase(),'appConfig','maintenance');
+   return maintenanceState(must(await r.get('appConfig','maintenance')));
+  });
+ }
  async thresholds(a:Actor){this.admin(a);return must(await this.store.get('ratingSettings','default'));}
  async updateThresholds(a:Actor,body:unknown){
   this.admin(a);const {revision,...marks}=D.parse(D.ratingDto,body);
@@ -28,6 +47,7 @@ export class KpiService {
  }
  async initialize(){
   await this.store.tx(async r=>{
+   if(!await r.get('appConfig','maintenance'))await r.insert('appConfig',{id:'maintenance',mode:'off',message:'',startsAt:null,expectedEndAt:null,...D.stamp()});
    if(!await r.get('ratingSettings','default'))await r.insert('ratingSettings',{id:'default',...defaults,...D.stamp()});
    if(!(await r.list('units')).length)await r.insert('units',{id:D.id(),code:'DONVI',name:process.env.UNIT_NAME||'Đơn vị',parentId:null,active:true,...D.stamp()});
    if(!(await r.list('users')).length){
@@ -71,17 +91,22 @@ export class KpiService {
   return this.store.tx(async r=>{
    const actual=await r.get('users',user.id);
    if(!actual?.active||actual.passwordHash!==user.passwordHash||actual.usernameNorm!==user.usernameNorm)D.fail(401,'Tài khoản vừa thay đổi');
+   this.checkMaintenance(await r.get('appConfig','maintenance'),actual!.role);
    const token=randomBytes(32).toString('hex');await r.insert('sessions',{id:D.tokenHash(token),userId:user.id,expiresAt:D.now()+8*60*60*1000,createdAt:D.now()});
    // Clean expired sessions for this account.
    for(const s of await r.list('sessions',{userId:user.id}))if(s.expiresAt<D.now())await r.remove('sessions',{id:s.id});
    return {token,user:publicUser(actual!)};
   });
  }
- async auth(token?:string):Promise<Actor>{
+ async auth(token?:string,statusOnly=false):Promise<Actor>{
   if(!token||!/^[0-9a-f]{64}$/.test(token))D.fail(401,'Vui lòng đăng nhập');
   const s=await this.store.get('sessions',D.tokenHash(token!));
   if(!s||Number(s.expiresAt)<=D.now())D.fail(401,'Phiên đăng nhập hết hạn');
-  const a=await this.store.get('users',s!.userId);if(!a?.active)D.fail(401,'Tài khoản không hoạt động');
+  const {user:a,config}=!statusOnly&&this.store.userWithMaintenance
+   ?await this.store.userWithMaintenance(s!.userId)
+   :{user:await this.store.get('users',s!.userId),config:statusOnly?undefined:await this.store.get('appConfig','maintenance')};
+  if(!a?.active)D.fail(401,'Tài khoản không hoạt động');
+  if(!statusOnly)this.checkMaintenance(config,a!.role);
   return actorView(a!);
  }
  async logout(token?:string){if(token&&/^[0-9a-f]{64}$/.test(token))await this.store.remove('sessions',{id:D.tokenHash(token)});}
